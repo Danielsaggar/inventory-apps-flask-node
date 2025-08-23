@@ -21,18 +21,13 @@ jobs:
       run: |
         docker build -f docker/python/Dockerfile -t inventory-python-app:latest .
 
-    - name: Save Docker image as tarball
+    - name: Save image to tar
       run: |
         docker save inventory-python-app:latest -o inventory-python-app.tar
-        ls -l inventory-python-app.tar
-
-    - name: Fix permissions for tar
-      run: |
-        sudo chown $USER:$USER inventory-python-app.tar
         chmod 644 inventory-python-app.tar
-        ls -l inventory-python-app.tar
+        ls -lh inventory-python-app.tar
 
-    - name: Copy Docker image to EC2
+    - name: Copy tar to EC2
       uses: appleboy/scp-action@v0.1.7
       with:
         host: ${{ secrets.EC2_HOST }}
@@ -41,78 +36,30 @@ jobs:
         port: 22
         source: "inventory-python-app.tar"
         target: "/home/${{ secrets.EC2_USER }}/"
+        overwrite: true
         timeout: 60s
         command_timeout: 15m
-        use_insecure_cipher: false
-        overwrite: true
 
-    - name: Load and run container on EC2
+    - name: Load & run on EC2
       uses: appleboy/ssh-action@v1.0.3
       with:
         host: ${{ secrets.EC2_HOST }}
         username: ${{ secrets.EC2_USER }}
         key: ${{ secrets.EC2_SSH_KEY }}
         port: 22
-        timeout: 60s
-        script_stop: true
+        command_timeout: 15m
+        script_stop: false 
         script: |
-          set -Eeuo pipefail
-          trap 'rc=$?; echo "❌ Falló en la línea $LINENO con código $rc"; exit $rc' ERR
-          set -x
+          set -euo pipefail
+          TAR="/home/${USER}/inventory-python-app.tar"
 
-          if ! command -v docker >/dev/null 2>&1; then
-            if command -v yum >/dev/null 2>&1; then
-              sudo yum install -y docker
-              sudo systemctl enable docker
-              sudo systemctl start docker
-            else
-              sudo apt-get update -y
-              sudo apt-get install -y docker.io
-              sudo systemctl enable docker || true
-              sudo systemctl start docker || true
-            fi
-          else
-            echo "Docker ya instalado: $(docker --version)"
-            sudo systemctl start docker || true
-          fi
-
-          sudo docker info >/dev/null
-
-          USER_ON_HOST="$(whoami)"
-          CANDIDATES=(
-            "/home/${USER_ON_HOST}/inventory-python-app.tar"
-            "/home/${USER_ON_HOST}/inventory-python-app.tar"
-            "/home/${USER_ON_HOST}/inventory-app.tar"
-          )
-
-          echo "Listando home:"
-          ls -lah "/home/${USER_ON_HOST}" || true
-
-          TAR_PATH=""
-          for p in "${CANDIDATES[@]}"; do
-            if [ -f "$p" ]; then
-              TAR_PATH="$p"
-              break
-            fi
-          done
-
-          if [ -z "${TAR_PATH}" ]; then
-            echo "❌ No encontré el tar en ${CANDIDATES[*]}"
-            echo "Verifica el 'target' del paso scp y el NOMBRE EXACTO del archivo."
-            exit 2
-          fi
-
-          echo "Usando TAR_PATH=${TAR_PATH}"
-          stat "${TAR_PATH}" || true
-
-          sudo docker load -i "${TAR_PATH}"
-          sudo docker ps -a || true
-
+          sudo docker load -i "$TAR"
           sudo docker stop inventory-python-app || true
           sudo docker rm inventory-python-app || true
 
-          sudo docker run -d --restart=always -p 3000:3000 \
+          sudo docker run -d --restart=always -p 5000:5000 \
             --name inventory-python-app \
             inventory-python-app:latest
 
-          sudo docker logs --tail=100 -f inventory-python-app --since 5s || true
+          # muestra últimos logs sin romper el job
+          sudo docker logs --tail=50 inventory-python-app || true
