@@ -57,13 +57,31 @@ jobs:
         script_stop: true
         script: |
           set -euo pipefail
-          docker --version || sudo yum install -y docker || sudo apt-get update && sudo apt-get install -y docker.io
-          sudo systemctl enable docker || true
-          sudo systemctl start docker || true
 
-          docker load -i "/home/${USER}/inventory-python-app.tar"
-          docker stop inventory-python-app || true
-          docker rm inventory-python-app || true
-          docker run -d --restart=always -p 5000:5000 \
+          if ! command -v docker >/dev/null 2>&1; then
+            if command -v yum >/dev/null 2>&1; then
+              sudo yum install -y docker
+              sudo systemctl enable docker
+              sudo systemctl start docker
+            else
+              sudo apt-get update -y
+              sudo apt-get install -y docker.io
+              sudo systemctl enable docker || true
+              sudo systemctl start docker || true
+            fi
+          else
+            echo "Docker ya instalado: $(docker --version)"
+            sudo systemctl start docker || true
+          fi
+
+          # Asegura que $USER existe y ruta correcta del tar
+          USER_ON_HOST="$(whoami)"
+          TAR_PATH="/home/${USER_ON_HOST}/inventory-python-app.tar"
+
+          # Carga y corre el contenedor
+          sudo docker load -i "${TAR_PATH}"
+          sudo docker stop inventory-python-app || true
+          sudo docker rm inventory-python-app || true
+          sudo docker run -d --restart=always -p 3000:3000 \
             --name inventory-python-app \
             inventory-python-app:latest
