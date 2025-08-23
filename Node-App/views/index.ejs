@@ -1,0 +1,29 @@
+<%- include('partials/header') %>
+
+<a href="/add" class="btn btn-primary mb-3">➕ Agregar Item</a>
+
+<table class="table table-striped align-middle">
+  <thead>
+    <tr>
+      <th>ID</th><th>Nombre</th><th>Cantidad</th><th class="text-end">Acciones</th>
+    </tr>
+  </thead>
+  <tbody>
+    <% if (items.length === 0) { %>
+      <tr><td colspan="4" class="text-center text-muted">Sin items por ahora</td></tr>
+    <% } %>
+    <% items.forEach(item => { %>
+      <tr>
+        <td><%= item.id %></td>
+        <td><%= item.name %></td>
+        <td><%= item.quantity %></td>
+        <td class="text-end">
+          <a href="/edit/<%= item.id %>" class="btn btn-sm btn-warning">✏️ Editar</a>
+          <a href="/delete/<%= item.id %>" class="btn btn-sm btn-danger">🗑️ Eliminar</a>
+        </td>
+      </tr>
+    <% }) %>
+  </tbody>
+</table>
+
+<%- include('partials/footer') %>

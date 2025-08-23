@@ -2,6 +2,7 @@
 __pycache__/
 *.py[codz]
 *$py.class
+node_modules/
 
 # C extensions
 *.so
@@ -140,6 +141,7 @@ celerybeat.pid
 .venv
 env/
 venv/
+ignore/
 ENV/
 env.bak/
 venv.bak/

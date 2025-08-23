@@ -1,0 +1,45 @@
+name: Deploy docker python
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v3
+
+    - name: Add .env file
+      run: |
+        echo '${{ secrets.ENV_PYTHON }}' > Flask-App/.env
+
+    - name: Build Docker image
+      run: |
+        docker build -f docker/python/Dockerfile -t inventory-python-app:latest .
+
+    - name: Save Docker image as tarball
+      run: |
+        docker save inventory-python-app:latest -o inventory-python-app.tar
+
+    - name: Copy Docker image to EC2
+      uses: appleboy/scp-action@v0.1.7
+      with:
+        host: ${{ secrets.EC2_HOST }}
+        username: ${{ secrets.EC2_USER }}
+        key: ${{ secrets.EC2_SSH_KEY }}
+        port: 22
+        source: inventory-python-app.tar
+        target: /home/ec2-user/inventory-python-app.tar
+
+    - name: Deploy Docker image on EC2
+      run: |
+        ssh -i ~/.ssh/id_rsa -o StrictHostKeyChecking=no ${{ secrets.EC2_USER }}@${{ secrets.EC2_HOST }} << 'EOF'
+          docker load -i /home/ec2-user/inventory-python-app.tar
+          docker stop inventory-python-app || true
+          docker rm inventory-python-app || true
+          docker run -d -p 5000:5000 --name inventory-python-app inventory-python-app:latest
+        EOF

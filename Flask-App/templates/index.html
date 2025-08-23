@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block content %}
+<a href="{{ url_for('add_item') }}" class="btn btn-primary mb-3">➕ Agregar Item</a>
+<table class="table table-striped">
+  <thead>
+    <tr>
+      <th>ID</th><th>Nombre</th><th>Cantidad</th><th>Acciones</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for item in items %}
+    <tr>
+      <td>{{ item.id }}</td>
+      <td>{{ item.name }}</td>
+      <td>{{ item.quantity }}</td>
+      <td>
+        <a href="{{ url_for('edit_item', item_id=item.id) }}" class="btn btn-sm btn-warning">✏️ Editar</a>
+        <a href="{{ url_for('delete_item', item_id=item.id) }}" class="btn btn-sm btn-danger">🗑️ Eliminar</a>
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

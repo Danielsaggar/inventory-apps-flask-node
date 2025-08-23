@@ -1,0 +1,18 @@
+<%- include('partials/header') %>
+<h2 class="mb-3">Editar Item</h2>
+
+<form method="post" action="/edit/<%= item.id %>" class="card p-3 shadow-sm">
+  <div class="mb-3">
+    <label class="form-label">Nombre</label>
+    <input type="text" name="name" class="form-control" value="<%= item.name %>" required>
+  </div>
+  <div class="mb-3">
+    <label class="form-label">Cantidad</label>
+    <input type="number" name="quantity" class="form-control" min="0" value="<%= item.quantity %>" required>
+  </div>
+  <div class="d-flex gap-2">
+    <button class="btn btn-success" type="submit">Actualizar</button>
+    <a class="btn btn-secondary" href="/">Cancelar</a>
+  </div>
+</form>
+<%- include('partials/footer') %>
