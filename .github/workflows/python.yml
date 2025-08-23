@@ -34,6 +34,10 @@ jobs:
         port: 22
         source: inventory-python-app.tar
         target: /home/ec2-user/inventory-python-app.tar
+        timeout: 60s
+        command_timeout: 15m
+        use_insecure_cipher: false
+        overwrite: true
 
     - name: Deploy Docker image on EC2
       run: |
