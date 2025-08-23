@@ -24,6 +24,13 @@ jobs:
     - name: Save Docker image as tarball
       run: |
         docker save inventory-node-app:latest -o inventory-node-app.tar
+        ls -l inventory-node-app.tar
+
+    - name: Fix permissions for tar
+      run: |
+        sudo chown $USER:$USER inventory-node-app.tar
+        chmod 644 inventory-node-app.tar
+        ls -l inventory-node-app.tar
 
     - name: Copy Docker image to EC2
       uses: appleboy/scp-action@v0.1.7
@@ -32,18 +39,31 @@ jobs:
         username: ${{ secrets.EC2_USER }}
         key: ${{ secrets.EC2_SSH_KEY }}
         port: 22
-        source: inventory-node-app.tar
-        target: /home/ec2-user/inventory-node-app.tar
+        source: "inventory-node-app.tar"
+        target: "/home/${{ secrets.EC2_USER }}/"
         timeout: 60s
         command_timeout: 15m
         use_insecure_cipher: false
         overwrite: true
 
-    - name: Deploy Docker image on EC2
-      run: |
-        ssh -i ~/.ssh/id_rsa -o StrictHostKeyChecking=no ${{ secrets.EC2_USER }}@${{ secrets.EC2_HOST }} << 'EOF'
-          docker load -i /home/ec2-user/inventory-node-app.tar
+    - name: Load and run container on EC2
+      uses: appleboy/ssh-action@v1.0.3
+      with:
+        host: ${{ secrets.EC2_HOST }}
+        username: ${{ secrets.EC2_USER }}
+        key: ${{ secrets.EC2_SSH_KEY }}
+        port: 22
+        timeout: 60s
+        script_stop: true
+        script: |
+          set -euo pipefail
+          docker --version || sudo yum install -y docker || sudo apt-get update && sudo apt-get install -y docker.io
+          sudo systemctl enable docker || true
+          sudo systemctl start docker || true
+
+          docker load -i "/home/${USER}/inventory-node-app.tar"
           docker stop inventory-node-app || true
           docker rm inventory-node-app || true
-          docker run -d -p 3000:3000 --name inventory-node-app inventory-node-app:latest
-        EOF
+          docker run -d --restart=always -p 3000:3000 \
+            --name inventory-node-app \
+            inventory-node-app:latest
