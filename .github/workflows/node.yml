@@ -56,7 +56,9 @@ jobs:
         timeout: 60s
         script_stop: true
         script: |
-          set -euo pipefail
+          set -Eeuo pipefail
+          trap 'rc=$?; echo "❌ Falló en la línea $LINENO con código $rc"; exit $rc' ERR
+          set -x
 
           if ! command -v docker >/dev/null 2>&1; then
             if command -v yum >/dev/null 2>&1; then
@@ -74,14 +76,43 @@ jobs:
             sudo systemctl start docker || true
           fi
 
-          # Asegura que $USER existe y ruta correcta del tar
-          USER_ON_HOST="$(whoami)"
-          TAR_PATH="/home/${USER_ON_HOST}/inventory-node-app.tar"
+          sudo docker info >/dev/null
 
-          # Carga y corre el contenedor
+          USER_ON_HOST="$(whoami)"
+          CANDIDATES=(
+            "/home/${USER_ON_HOST}/inventory-node-app.tar"
+            "/home/${USER_ON_HOST}/inventory-python-app.tar"
+            "/home/${USER_ON_HOST}/inventory-app.tar"
+          )
+
+          echo "Listando home:"
+          ls -lah "/home/${USER_ON_HOST}" || true
+
+          TAR_PATH=""
+          for p in "${CANDIDATES[@]}"; do
+            if [ -f "$p" ]; then
+              TAR_PATH="$p"
+              break
+            fi
+          done
+
+          if [ -z "${TAR_PATH}" ]; then
+            echo "❌ No encontré el tar en ${CANDIDATES[*]}"
+            echo "Verifica el 'target' del paso scp y el NOMBRE EXACTO del archivo."
+            exit 2
+          fi
+
+          echo "Usando TAR_PATH=${TAR_PATH}"
+          stat "${TAR_PATH}" || true
+
           sudo docker load -i "${TAR_PATH}"
+          sudo docker ps -a || true
+
           sudo docker stop inventory-node-app || true
           sudo docker rm inventory-node-app || true
+
           sudo docker run -d --restart=always -p 3000:3000 \
             --name inventory-node-app \
             inventory-node-app:latest
+
+          sudo docker logs --tail=100 -f inventory-node-app --since 5s || true
